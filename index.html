@@ -1,0 +1,132 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trái Tim 3D Tích Hợp Chữ Duy Mỹ</title>
+    <link rel="stylesheet" href="./style.css" />
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Pacifico&family=Great+Vibes&family=Montserrat:wght@700&family=Patrick+Hand&family=Parisienne&display=swap" rel="stylesheet">
+
+    <style>
+      h3 { display: none !important; }
+    </style>
+  </head>
+  <body id="playButton">
+
+    <audio id="audioPlayer" src="./mt.mp3" loop></audio>
+
+    <script src="./js/three.min.js"></script>
+    <script src="./js/loaders/FontLoader.js"></script>
+    <script src="./js/geometries/TextGeometry.js"></script>
+    <script src="./js/MeshSurfaceSampler.js"></script>
+    <script src="./js/TrackballControls.js"></script>
+    <script src="./js/simplex-noise.js"></script>
+    <script src="./js/OBJLoader.js"></script>
+    <script src="./js/gsap.min.js"></script>
+    <script src="./js/script.js"></script>
+
+    <script>
+      // Phát nhạc khi click
+      document.getElementById("playButton").addEventListener("click", function() {
+        document.getElementById("audioPlayer").play().catch(e => {});
+      });
+
+      // ── QUAY CHẬM TRÁI → PHẢI (ngược chiều kim đồng hồ nhìn từ trên) ──
+      // script.js dùng gsap quay y từ 0 → 2PI (thuận chiều)
+      // Ta kill tween đó rồi thay bằng tween ngược: 0 → -2PI
+      function startSlowRotate() {
+        if (typeof gsap !== "undefined" && typeof group !== "undefined") {
+          gsap.killTweensOf(group.rotation);
+          gsap.to(group.rotation, {
+            y: -Math.PI * 2,   // trái sang phải
+            duration: 10,     
+            ease: "none",
+            repeat: -1
+          });
+        } else {
+          setTimeout(startSlowRotate, 200);
+        }
+      }
+      startSlowRotate();
+
+      // ── CHỮ ÔM VÒNG NGOÀI TRÁI TIM (2 DÒNG: MẶT TRƯỚC & MẶT SAU) ──
+      const FONT_NAME   = "Pacifico";
+      const FONT_SZ     = 130;
+      const GLOW_COL    = "#ff4081";
+      const ORBIT_R     = 0.4;
+      const ORBIT_Y     = -0.02;
+      const LETTER_SIZE = 0.14;
+      const CHAR_ARC    = 0.12; // sát chữ hơn (nhỏ hơn = sát hơn)
+
+      // Dòng 1 – mặt trước (xoay quanh Y từ -π/2 đến π/2, tức phía Z dương)
+      const TEXT_FRONT  = "Anh yêu em ❤";
+      // Dòng 2 – mặt sau (xoay quanh Y từ π/2 đến 3π/2, tức phía Z âm)
+      const TEXT_BACK   = "Làm người yêu a nhé  ❤";
+
+      function makeLetterTexture(char, glowColor) {
+        const cvs = document.createElement("canvas");
+        cvs.width = cvs.height = 256;
+        const ctx = cvs.getContext("2d");
+        ctx.clearRect(0, 0, 256, 256);
+        ctx.font = `bold ${FONT_SZ}px "${FONT_NAME}", cursive`;
+        ctx.textAlign    = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor  = glowColor;
+        ctx.shadowBlur   = 35;
+        ctx.strokeStyle  = glowColor;
+        ctx.lineWidth    = 12;
+        ctx.strokeText(char, 128, 128);
+        ctx.shadowBlur   = 0;
+        ctx.fillStyle    = "#ffffff";
+        ctx.fillText(char, 128, 128);
+        const tex = new THREE.CanvasTexture(cvs);
+        tex.minFilter = tex.magFilter = THREE.LinearFilter;
+        return tex;
+      }
+
+      // Hàm tạo một vòng chữ quanh trái tim
+      // centerAngle: góc giữa của chuỗi trên vòng tròn (0 = phía trước, Math.PI = phía sau)
+      function buildTextRing(textStr, centerAngle, glowColor, orbitGroup) {
+        const letters  = textStr.split('');
+        const totalArc = CHAR_ARC * letters.length;
+        const startAng = centerAngle - totalArc / 2;
+
+        letters.forEach((char, i) => {
+          const angle = startAng + CHAR_ARC * i + CHAR_ARC / 2;
+          const tex   = makeLetterTexture(char, glowColor);
+          const mat   = new THREE.MeshBasicMaterial({
+            map: tex, transparent: true,
+            side: THREE.DoubleSide, depthWrite: false
+          });
+          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+          mesh.scale.setScalar(LETTER_SIZE);
+          mesh.position.set(
+            Math.sin(angle) * ORBIT_R,
+            ORBIT_Y,
+            Math.cos(angle) * ORBIT_R
+          );
+          mesh.rotation.y = angle;
+          orbitGroup.add(mesh);
+        });
+      }
+
+      const orbitGroup = new THREE.Group();
+
+      // Dòng trước: căn giữa ở góc 0 (Z+, mặt nhìn thẳng)
+      buildTextRing(TEXT_FRONT, 0,        "#ff4081", orbitGroup);
+      // Dòng sau:  căn giữa ở góc PI (Z-, mặt khuất sau)
+      buildTextRing(TEXT_BACK,  Math.PI,  "#ff80ab", orbitGroup);
+
+      function injectOrbit() {
+        if (typeof heart !== "undefined" && heart !== null) {
+          group.add(orbitGroup);
+        } else {
+          setTimeout(injectOrbit, 300);
+        }
+      }
+      injectOrbit();
+    </script>
+  </body>
+</html>
